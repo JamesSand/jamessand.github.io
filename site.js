@@ -1,13 +1,20 @@
-// Language switch: English by default, ?lang=zh or the stored choice selects Chinese.
+// Language switch: every visit opens in English. ?lang=zh, or a choice made earlier in the same tab, selects Chinese.
 (function () {
   const root = document.documentElement;
   const buttons = document.querySelectorAll("[data-set-lang]");
   const titleEn = document.title;
   const titleZh = document.body.dataset.titleZh || titleEn;
 
+  try {
+    // Older versions kept the choice forever, which made later visits open in Chinese.
+    localStorage.removeItem("lang");
+  } catch (error) {
+    // Storage can be blocked; nothing to clean up then.
+  }
+
   function readStored() {
     try {
-      return localStorage.getItem("lang");
+      return sessionStorage.getItem("lang");
     } catch (error) {
       return null;
     }
@@ -15,7 +22,7 @@
 
   function store(lang) {
     try {
-      localStorage.setItem("lang", lang);
+      sessionStorage.setItem("lang", lang);
     } catch (error) {
       // Private windows can block storage; the switch still works for this page view.
     }
