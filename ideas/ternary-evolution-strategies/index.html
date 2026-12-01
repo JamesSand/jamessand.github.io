@@ -15,6 +15,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,700&display=swap">
     <link rel="stylesheet" type="text/css" href="../../stylesheet.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <style>.idea-post-body .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }</style>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.idea-post-body'), {delimiters: [{left: '$$', right: '$$', display: true}, {left: '\\(', right: '\\)', display: false}]});"></script>
   </head>
 
   <body id="top" data-title-zh="重新思考三值模型上的进化策略 | 沙之洲">
@@ -103,10 +107,33 @@
             <h1><span class="en">Rethinking Evolution Strategies for Ternary Models</span><span class="zh">重新思考三值模型上的进化策略</span></h1>
           </header>
           <div class="idea-post-body">
+            <h2 id="preliminaries"><span class="en">Preliminaries: Evolution Strategies</span><span class="zh">预备知识：进化策略</span></h2>
+            <p>
+              <span class="en">Let \(\theta \in \mathbb{R}^d\) be the model weights and \(R(\theta; x)\) the reward the model earns on prompt \(x\), for example 1 for a correct answer and 0 otherwise. Fine-tuning maximizes \(J(\theta) = \mathbb{E}_x[R(\theta; x)]\). Evolution strategies (ES) never differentiate \(J\). They maximize a Gaussian-smoothed version of it, whose gradient needs only reward values:</span>
+              <span class="zh">设 \(\theta \in \mathbb{R}^d\) 为模型权重，\(R(\theta; x)\) 为模型在题目 \(x\) 上拿到的 reward，比如答对为 1、答错为 0。微调的目标是最大化 \(J(\theta) = \mathbb{E}_x[R(\theta; x)]\)。进化策略（evolution strategies，ES）从不对 \(J\) 求导，而是最大化它的高斯平滑版本。这个版本的梯度只需要 reward 的值：</span>
+            </p>
+            <p>$$J_\sigma(\theta) = \mathbb{E}_{\epsilon \sim \mathcal{N}(0, I)}\big[J(\theta + \sigma\epsilon)\big], \qquad \nabla_\theta J_\sigma(\theta) = \frac{1}{\sigma}\,\mathbb{E}_{\epsilon}\big[J(\theta + \sigma\epsilon)\,\epsilon\big].$$</p>
+            <p>
+              <span class="en">At each step, ES samples a population of \(N\) noise vectors \(\epsilon_1, \dots, \epsilon_N\). Candidate \(i\) is the perturbed model \(\theta + \sigma\epsilon_i\), and it is scored on a batch \(B\) of prompts. The scores are normalized to z-scores, and the weights move along the noise directions of the higher-scoring candidates:</span>
+              <span class="zh">每一步，ES 采样 \(N\) 个噪声向量 \(\epsilon_1, \dots, \epsilon_N\)，这就是种群（population）。第 \(i\) 个候选是扰动后的模型 \(\theta + \sigma\epsilon_i\)，在一批题目 \(B\) 上打分。分数先标准化成 z-score，权重再沿着得分高的候选的噪声方向移动：</span>
+            </p>
+            <p>$$\hat R_i = \frac{1}{|B|}\sum_{x \in B} R(\theta + \sigma\epsilon_i;\, x), \qquad z_i = \frac{\hat R_i - \operatorname{mean}_j \hat R_j}{\operatorname{std}_j \hat R_j}, \qquad \theta \leftarrow \theta + \frac{\alpha}{N\sigma}\sum_{i=1}^{N} z_i\,\epsilon_i.$$</p>
+            <p>
+              <span class="en">Mirrored sampling uses each noise vector twice, as \(+\epsilon_i\) and \(-\epsilon_i\), which cancels much of the noise in the estimate. No gradient and no backpropagation are needed. One step costs \(N \cdot |B|\) forward rollouts and only the memory of inference. The hyperparameters are the population size \(N\), the noise scale \(\sigma\), the step size \(\alpha\) and the batch size \(|B|\) per candidate.</span>
+              <span class="zh">镜像采样把每个噪声向量用两次，分别是 \(+\epsilon_i\) 和 \(-\epsilon_i\)，可以抵消估计里的大部分噪声。整个过程不需要梯度，也不需要反传。每一步要做 \(N \cdot |B|\) 次前向 rollout，内存只要推理那么多。超参数有四个：种群大小 \(N\)、噪声大小 \(\sigma\)、步长 \(\alpha\)，以及每个候选的 batch size \(|B|\)。</span>
+            </p>
+            <p>
+              <span class="en">Each \(\hat R_i\) is a Monte Carlo estimate of \(J(\theta + \sigma\epsilon_i)\), and its variance shrinks as \(1/|B|\). With a pass-or-fail reward, \(\hat R_i\) can only move in steps of \(1/|B|\). So when \(|B|\) is small, the differences between candidates are mostly noise.</span>
+              <span class="zh">每个 \(\hat R_i\) 都是对 \(J(\theta + \sigma\epsilon_i)\) 的蒙特卡洛估计，方差按 \(1/|B|\) 缩小。在对错式的 reward 下，\(\hat R_i\) 只能以 \(1/|B|\) 为单位变化。所以 \(|B|\) 小的时候，候选之间的差别大多是噪声。</span>
+            </p>
+            <p>
+              <span class="en">In our discussion, Xin Qiu described the setting that works for his team on LLMs. A population of about \(N = 30\) is enough. What improves training is a larger batch size \(|B|\) per candidate, because more prompts bring each \(\hat R_i\) closer to its true value. I have not yet tested how this setting works on ternary models.</span>
+              <span class="zh">讨论时，Xin Qiu 介绍了他们在大模型上用的设置：种群大约 \(N = 30\) 就够了；真正能提升训练效果的，是加大每个候选的 batch size \(|B|\)，因为题越多，每个 \(\hat R_i\) 越接近真实值。这个设置在三值模型上的实际效果，我还没有测试过。</span>
+            </p>
             <h2 id="problem"><span class="en">The Problem</span><span class="zh">问题</span></h2>
             <p>
-              <span class="en">Evolution strategies fine-tune an LLM with forward passes only: perturb the weights, score each candidate by its reward, and move toward the better ones. Quantized evolution strategies bring this to low-bit weights and use error feedback to carry over the part of each update that rounding cannot apply. Ternary weights are the extreme case. Each weight can only be −1, 0 or +1, so a single change is a coarse jump, not a small step. Operators built for int4, where a weight can move one level at a time, do not transfer directly. This page follows up on an earlier idea, <a href="../ternary-discrete-optimization/">RL post-training of ternary models as discrete optimization</a>.</span>
-              <span class="zh">进化策略只用前向就能微调大模型：扰动权重，用 reward 给每个候选打分，再往好的候选那边走。量化进化策略把这套方法搬到低比特权重上，并用误差反馈把取整用不上的那部分更新留到下一步。三值权重是最极端的情况：每个权重只能是 −1、0 或 +1，改一次就是一大步，而不是一小步。为 int4 设计的算子默认权重可以一格一格地移动，所以不能直接照搬。这一页接着之前的想法<a href="../ternary-discrete-optimization/">把三值模型的 RL 后训练当作离散优化问题</a>往下想。</span>
+              <span class="en">Quantized evolution strategies bring ES to low-bit weights and use error feedback to carry over the part of each update that rounding cannot apply. Ternary weights are the extreme case. Each weight can only be −1, 0 or +1, so a single change is a coarse jump, not a small step. Operators built for int4, where a weight can move one level at a time, do not transfer directly. This page follows up on an earlier idea, <a href="../ternary-discrete-optimization/">RL post-training of ternary models as discrete optimization</a>.</span>
+              <span class="zh">量化进化策略把 ES 搬到低比特权重上，并用误差反馈把取整用不上的那部分更新留到下一步。三值权重是最极端的情况：每个权重只能是 −1、0 或 +1，改一次就是一大步，而不是一小步。为 int4 设计的算子默认权重可以一格一格地移动，所以不能直接照搬。这一页接着之前的想法<a href="../ternary-discrete-optimization/">把三值模型的 RL 后训练当作离散优化问题</a>往下想。</span>
             </p>
             <h2 id="setting"><span class="en">The Right Comparison</span><span class="zh">该和谁比</span></h2>
             <p>
@@ -130,8 +157,8 @@
             </p>
             <h2 id="budget"><span class="en">Where to Spend the Forward Budget</span><span class="zh">前向预算花在哪里</span></h2>
             <p>
-              <span class="en">Every candidate costs rollouts, so the budget has to be split among three things: the number of candidates, the number of prompts used to score each candidate, and the size of the perturbation. With a coarse pass-or-fail reward, which of these makes an update most reliable? Searching fewer parameters is not obviously easier either. It is already surprising that a small population can move billions of weights. How the right population and perturbation size change with model size and precision is still unclear.</span>
-              <span class="zh">每个候选都要花 rollout，所以预算要分给三样东西：候选的个数、给每个候选打分用的题数，以及扰动的大小。在对错式这样粗的 reward 下，哪一项最能让更新变可靠？只搜索更少的参数，也不一定更容易。很小的种群就能推动十亿级的权重，这件事本身就出人意料。合适的种群和扰动大小怎样随模型大小和精度变化，也还不清楚。</span>
+              <span class="en">Every candidate costs rollouts, so the budget has to be split among three things: the number of candidates, the number of prompts used to score each candidate, and the size of the perturbation. With a coarse pass-or-fail reward on a ternary model, does a larger batch per candidate still help more than a larger population? Searching fewer parameters is not obviously easier either. It is already surprising that a small population can move billions of weights. How the right population and perturbation size change with model size and precision is still unclear.</span>
+              <span class="zh">每个候选都要花 rollout，所以预算要分给三样东西：候选的个数、给每个候选打分用的题数，以及扰动的大小。在三值模型和对错式这样粗的 reward 下，加大每个候选的 batch size，是否仍然比加大种群更有用？只搜索更少的参数，也不一定更容易。很小的种群就能推动十亿级的权重，这件事本身就出人意料。合适的种群和扰动大小怎样随模型大小和精度变化，也还不清楚。</span>
             </p>
             <h2 id="acknowledgments"><span class="en">Acknowledgments</span><span class="zh">致谢</span></h2>
             <p>
