@@ -15,6 +15,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,700&display=swap">
     <link rel="stylesheet" type="text/css" href="../../stylesheet.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <style>.idea-post-body .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }</style>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.querySelector('.idea-post-body'), {delimiters: [{left: '$$', right: '$$', display: true}, {left: '\\(', right: '\\)', display: false}]});"></script>
   </head>
 
   <body id="top" data-title-zh="把三值模型的 RL 后训练当作离散优化问题 | 沙之洲">
@@ -98,25 +102,82 @@
           <header class="idea-post-header">
             <p class="idea-post-meta">
               <time datetime="2026-11-01"><span class="en">November 1, 2026</span><span class="zh">2026 年 11 月 1 日</span></time>
+              <time datetime="2026-12-01"><span class="en">Updated December 1, 2026</span><span class="zh">2026 年 12 月 1 日更新</span></time>
               <span class="news-badge news-badge-event">Exploring</span>
             </p>
             <h1><span class="en">RL Post-Training of Ternary Models as Discrete Optimization</span><span class="zh">把三值模型的 RL 后训练当作离散优化问题</span></h1>
           </header>
           <div class="idea-post-body">
+            <h2 id="preliminaries"><span class="en">Preliminaries: Evolution Strategies</span><span class="zh">预备知识：进化策略</span></h2>
+            <p>
+              <span class="en">Let \(\theta \in \mathbb{R}^d\) be the model weights and \(R(\theta; x)\) the reward the model earns on prompt \(x\), for example 1 for a correct answer and 0 otherwise. Fine-tuning maximizes \(J(\theta) = \mathbb{E}_x[R(\theta; x)]\). Evolution strategies (ES) never differentiate \(J\). They maximize a Gaussian-smoothed version of it, whose gradient needs only reward values:</span>
+              <span class="zh">设 \(\theta \in \mathbb{R}^d\) 为模型权重，\(R(\theta; x)\) 为模型在题目 \(x\) 上拿到的 reward，比如答对为 1、答错为 0。微调的目标是最大化 \(J(\theta) = \mathbb{E}_x[R(\theta; x)]\)。进化策略（evolution strategies，ES）从不对 \(J\) 求导，而是最大化它的高斯平滑版本。这个版本的梯度只需要 reward 的值：</span>
+            </p>
+            <p>$$J_\sigma(\theta) = \mathbb{E}_{\epsilon \sim \mathcal{N}(0, I)}\big[J(\theta + \sigma\epsilon)\big], \qquad \nabla_\theta J_\sigma(\theta) = \frac{1}{\sigma}\,\mathbb{E}_{\epsilon}\big[J(\theta + \sigma\epsilon)\,\epsilon\big].$$</p>
+            <p>
+              <span class="en">At each step, ES samples a population of \(N\) noise vectors \(\epsilon_1, \dots, \epsilon_N\). Candidate \(i\) is the perturbed model \(\theta + \sigma\epsilon_i\), and it is scored on a batch \(B\) of prompts. The scores are normalized to z-scores, and the weights move along the noise directions of the higher-scoring candidates:</span>
+              <span class="zh">每一步，ES 采样 \(N\) 个噪声向量 \(\epsilon_1, \dots, \epsilon_N\)，这就是种群（population）。第 \(i\) 个候选是扰动后的模型 \(\theta + \sigma\epsilon_i\)，在一批题目 \(B\) 上打分。分数先标准化成 z-score，权重再沿着得分高的候选的噪声方向移动：</span>
+            </p>
+            <p>$$\hat R_i = \frac{1}{|B|}\sum_{x \in B} R(\theta + \sigma\epsilon_i;\, x), \qquad z_i = \frac{\hat R_i - \operatorname{mean}_j \hat R_j}{\operatorname{std}_j \hat R_j}, \qquad \theta \leftarrow \theta + \frac{\alpha}{N\sigma}\sum_{i=1}^{N} z_i\,\epsilon_i.$$</p>
+            <p>
+              <span class="en">Mirrored sampling uses each noise vector twice, as \(+\epsilon_i\) and \(-\epsilon_i\), which cancels much of the noise in the estimate. No gradient and no backpropagation are needed. One step costs \(N \cdot |B|\) forward rollouts and only the memory of inference. The hyperparameters are the population size \(N\), the noise scale \(\sigma\), the step size \(\alpha\) and the batch size \(|B|\) per candidate.</span>
+              <span class="zh">镜像采样把每个噪声向量用两次，分别是 \(+\epsilon_i\) 和 \(-\epsilon_i\)，可以抵消估计里的大部分噪声。整个过程不需要梯度，也不需要反传。每一步要做 \(N \cdot |B|\) 次前向 rollout，内存只要推理那么多。超参数有四个：种群大小 \(N\)、噪声大小 \(\sigma\)、步长 \(\alpha\)，以及每个候选的 batch size \(|B|\)。</span>
+            </p>
+            <p>
+              <span class="en">Each \(\hat R_i\) is a Monte Carlo estimate of \(J(\theta + \sigma\epsilon_i)\), and its variance shrinks as \(1/|B|\). With a pass-or-fail reward, \(\hat R_i\) can only move in steps of \(1/|B|\). So when \(|B|\) is small, the differences between candidates are mostly noise.</span>
+              <span class="zh">每个 \(\hat R_i\) 都是对 \(J(\theta + \sigma\epsilon_i)\) 的蒙特卡洛估计，方差按 \(1/|B|\) 缩小。在对错式的 reward 下，\(\hat R_i\) 只能以 \(1/|B|\) 为单位变化。所以 \(|B|\) 小的时候，候选之间的差别大多是噪声。</span>
+            </p>
+            <p>
+              <span class="en">In our discussion, Xin Qiu described the setting that works for his team on LLMs. A population of about \(N = 30\) is enough. What improves training is a larger batch size \(|B|\) per candidate, because more prompts bring each \(\hat R_i\) closer to its true value. I have not yet tested how this setting works on ternary models.</span>
+              <span class="zh">讨论时，Xin Qiu 介绍了他们在大模型上用的设置：种群大约 \(N = 30\) 就够了；真正能提升训练效果的，是加大每个候选的 batch size \(|B|\)，因为题越多，每个 \(\hat R_i\) 越接近真实值。这个设置在三值模型上的实际效果，我还没有测试过。</span>
+            </p>
             <h2 id="problem"><span class="en">The Problem</span><span class="zh">问题</span></h2>
             <p>
               <span class="en">A ternary model stores each weight as −1, 0 or +1 times a per-row scale, so post-training it is a large-scale discrete optimization problem: which weights should change, and to which value? The standard approach keeps a hidden full-precision copy of every weight, trains it through a straight-through estimator, and rounds it in each forward pass. That copy and its optimizer state take far more memory than the 2-bit model itself, and most small updates never change a deployed weight.</span>
               <span class="zh">三值模型的每个权重只能取 −1、0 或 +1，再乘一个逐行的 scale，所以它的后训练是一个大规模离散优化问题：该改哪些权重，改成哪个值？常规做法是给每个权重维护一份隐藏的全精度副本，用 straight-through estimator 训练，前向时再取整。这份副本和优化器状态占的内存远大于 2-bit 的模型本身，而且大部分微小更新改变不了部署的权重。</span>
+            </p>
+            <p>
+              <span class="en">Quantized evolution strategies bring ES to low-bit weights and use error feedback to carry over the part of each update that rounding cannot apply. Ternary weights are the extreme case. Each weight can only be −1, 0 or +1, so a single change is a coarse jump, not a small step. Operators built for int4, where a weight can move one level at a time, do not transfer directly.</span>
+              <span class="zh">量化进化策略把 ES 搬到低比特权重上，并用误差反馈把取整用不上的那部分更新留到下一步。三值权重是最极端的情况：每个权重只能是 −1、0 或 +1，改一次就是一大步，而不是一小步。为 int4 设计的算子默认权重可以一格一格地移动，所以不能直接照搬。</span>
             </p>
             <h2 id="idea"><span class="en">The Idea</span><span class="zh">想法</span></h2>
             <p>
               <span class="en">I am exploring zeroth-order search directly in the deployed format: candidate code edits are scored by forward rollouts and task rewards alone, with no full-precision copy and no backpropagation through the model.</span>
               <span class="zh">我想探索直接在部署格式上做零阶搜索：候选的码修改只靠前向 rollout 和任务 reward 打分，不需要全精度副本，也不需要对模型反传。</span>
             </p>
-            <h2 id="open-questions"><span class="en">Open Questions</span><span class="zh">开放问题</span></h2>
+            <h2 id="setting"><span class="en">The Right Comparison</span><span class="zh">该和谁比</span></h2>
+            <p>
+              <span class="en">Comparing evolution strategies on the deployed codes with gradient RL on a recovered full-precision checkpoint is not apples to apples. The setting that matters is one where only the quantized model exists and the hardware can only run quantized inference, such as a phone. Without backpropagation or full-precision master weights, gradient RL cannot run there at all. The claim worth making is doing what RL cannot do, not beating RL on a leaderboard.</span>
+              <span class="zh">拿部署的码上跑的进化策略，去和在找回的全精度 checkpoint 上跑的梯度 RL 比，两边不在同一个设定下。真正重要的设定是：只有量化模型，硬件也只能跑量化推理，比如手机。这时既没有反传，也没有全精度的 master weights，梯度 RL 根本跑不了。值得争取的 claim 是做到 RL 做不了的事，而不是在榜单上赢过 RL。</span>
+            </p>
+            <h2 id="cancelling-perturbations"><span class="en">Perturbations That Cancel</span><span class="zh">互相抵消的扰动</span></h2>
+            <p>
+              <span class="en">The usual instinct is that the coarser the model, the more carefully one should perturb it, one weight at a time. The opposite may work better. Let a group of weights take large jumps whose effects mostly cancel. The net change in the output is then small and fine-grained, like +10 and −9 adding up to +1. Three questions are open. How should the group be chosen, for example by working backward from a desired change in activations? How can large jumps be kept from breaking the model? How should such moves be combined into an update together with error feedback?</span>
+              <span class="zh">通常的直觉是，模型精度越粗，扰动时越要小心，一次只改一个权重。也许反过来更好：让一组权重一起大幅跳动，让它们的效果大部分互相抵消。这样输出的净变化就又小又精细，就像 +10 和 −9 加起来是 +1。这里有三个开放问题：这组权重怎么选，比如从想要的 activation 变化倒推？怎么避免大幅跳动把模型搞崩？怎么把这样的改动和误差反馈一起组合成一次更新？</span>
+            </p>
+            <h2 id="discrete-space"><span class="en">Is the Discrete Space Easier?</span><span class="zh">离散空间会不会更好优化？</span></h2>
+            <p>
+              <span class="en">Quantized fine-tuning usually treats the full-precision model as its upper bound. Yet a ternary model has a far smaller search space. Under the same forward budget, can evolution strategies on the codes match or even beat evolution strategies on the full-precision weights followed by quantization?</span>
+              <span class="zh">量化微调通常把全精度模型当作上限，但三值模型的搜索空间要小得多。在同样的前向预算下，直接在码上跑进化策略，能不能追平甚至超过先在全精度权重上跑、再量化回来的结果？</span>
+            </p>
+            <h2 id="quantization-robustness"><span class="en">Are ES-Trained Models Easier to Quantize?</span><span class="zh">进化策略训出的模型更好量化吗？</span></h2>
+            <p>
+              <span class="en">Evolution strategies optimize in parameter space by averaging over random perturbations, so they may favor solutions that are insensitive to small weight changes. If so, a model fine-tuned with evolution strategies should lose less accuracy when quantized afterward than a model fine-tuned with gradient RL. A train-then-quantize pipeline makes this cheap to test.</span>
+              <span class="zh">进化策略在参数空间里对随机扰动取平均来优化，所以可能偏向对微小权重变化不敏感的解。如果是这样，用进化策略微调的模型，事后量化时掉的精度应该比用梯度 RL 微调的模型少。有一条"先训练、再量化"的流程，就能很便宜地检验这一点。</span>
+            </p>
+            <h2 id="budget"><span class="en">Where to Spend the Search Budget</span><span class="zh">搜索预算花在哪里</span></h2>
             <p>
               <span class="en">Three questions are open. Which parts of the network deserve the search budget? How many codes should change at each step? How can we confirm that an edit is a real improvement and not rollout noise? The goal is to reach the same quality at a lower total rollout cost than evolution strategies on quantized weights.</span>
               <span class="zh">现在有三个开放问题：搜索预算该分给网络的哪些部分？每一步该改多少个码？怎么确认一次修改是真的变好，而不是 rollout 噪声？目标是在同样的质量下，总 rollout 成本低于量化权重上的进化策略。</span>
+            </p>
+            <p>
+              <span class="en">Every candidate costs rollouts, so the budget has to be split among three things: the number of candidates, the number of prompts used to score each candidate, and the size of the perturbation. With a coarse pass-or-fail reward on a ternary model, does a larger batch per candidate still help more than a larger population? Searching fewer parameters is not obviously easier either. It is already surprising that a small population can move billions of weights. How the right population and perturbation size change with model size and precision is still unclear.</span>
+              <span class="zh">每个候选都要花 rollout，所以预算要分给三样东西：候选的个数、给每个候选打分用的题数，以及扰动的大小。在三值模型和对错式这样粗的 reward 下，加大每个候选的 batch size，是否仍然比加大种群更有用？只搜索更少的参数，也不一定更容易。很小的种群就能推动十亿级的权重，这件事本身就出人意料。合适的种群和扰动大小怎样随模型大小和精度变化，也还不清楚。</span>
+            </p>
+            <h2 id="acknowledgments"><span class="en">Acknowledgments</span><span class="zh">致谢</span></h2>
+            <p>
+              <span class="en">These questions grew out of a conversation with Xin Qiu (Cognizant AI Lab) on November 24, 2026. The idea of perturbations that cancel, and the question of whether ES-trained models are easier to quantize, are his suggestions. Opinions are my own.</span>
+              <span class="zh">这些问题来自 2026 年 11 月 24 日和 Xin Qiu（Cognizant AI Lab）的一次讨论。互相抵消的扰动，以及进化策略训出的模型是否更好量化，这两个想法都是他提出的。文中观点仅代表我个人。</span>
             </p>
             <h2 id="key-papers"><span class="en">Key Papers</span><span class="zh">关键论文</span></h2>
             <ul>
@@ -125,15 +186,16 @@
               <li><a href="https://arxiv.org/abs/1906.02107" target="_blank" rel="noopener noreferrer">Latent Weights Do Not Exist</a> (Helwegen et al., NeurIPS 2019)<span class="idea-paper-note"><span class="en"> — Bop flips binary weights directly, with no latent weights.</span><span class="zh"> — Bop 不用 latent 权重，直接翻转二值权重。</span></span></li>
               <li><a href="https://arxiv.org/abs/2405.14852" target="_blank" rel="noopener noreferrer">PV-Tuning</a> (Malinovskii et al., NeurIPS 2024)<span class="idea-paper-note"><span class="en"> — alternates discrete and continuous updates for LLM compression.</span><span class="zh"> — 在大模型压缩中交替做离散更新和连续更新。</span></span></li>
               <li><a href="https://arxiv.org/abs/2406.02913" target="_blank" rel="noopener noreferrer">Zeroth-Order Fine-Tuning of LLMs with Extreme Sparsity</a> (Guo et al., 2024)<span class="idea-paper-note"><span class="en"> — Fisher-informed coordinate selection for sparse zeroth-order fine-tuning.</span><span class="zh"> — 用 Fisher 选坐标，做稀疏的零阶微调。</span></span></li>
-              <li><a href="https://arxiv.org/abs/2602.03120" target="_blank" rel="noopener noreferrer">Quantized Evolution Strategies</a> (Xu et al., 2026)<span class="idea-paper-note"><span class="en"> — reward-based search in quantized weight space, and the direct baseline here.</span><span class="zh"> — 在量化权重空间上用 reward 搜索，是这里最直接的 baseline。</span></span></li>
+              <li><a href="https://arxiv.org/abs/2602.03120" target="_blank" rel="noopener noreferrer">Quantized Evolution Strategies</a> (Xu et al., 2026)<span class="idea-paper-note"><span class="en"> — evolution strategies directly on quantized weights, with error feedback for the part of each update lost to rounding, and the direct baseline here.</span><span class="zh"> — 直接在量化权重上做进化策略，用误差反馈保留每步被取整掉的更新，是这里最直接的 baseline。</span></span></li>
+              <li><a href="https://arxiv.org/abs/1703.03864" target="_blank" rel="noopener noreferrer">Evolution Strategies as a Scalable Alternative to Reinforcement Learning</a> (Salimans et al., 2017)<span class="idea-paper-note"><span class="en"> — evolution strategies with mirrored sampling, run in parallel as an alternative to RL.</span><span class="zh"> — 用镜像采样、可大规模并行的进化策略替代 RL。</span></span></li>
+              <li><a href="https://arxiv.org/abs/2509.24372" target="_blank" rel="noopener noreferrer">Evolution Strategies at Scale: LLM Fine-Tuning Beyond Reinforcement Learning</a> (Qiu et al., 2025)<span class="idea-paper-note"><span class="en"> — full-parameter fine-tuning of billion-parameter LLMs with a small population.</span><span class="zh"> — 用很小的种群对十亿级参数的大模型做全参数微调。</span></span></li>
+              <li><a href="https://arxiv.org/abs/2305.17333" target="_blank" rel="noopener noreferrer">Fine-Tuning Language Models with Just Forward Passes</a> (Malladi et al., 2023)<span class="idea-paper-note"><span class="en"> — MeZO, the SPSA-style zeroth-order baseline.</span><span class="zh"> — MeZO，SPSA 式的零阶微调 baseline。</span></span></li>
+              <li><a href="https://arxiv.org/abs/2505.13430" target="_blank" rel="noopener noreferrer">Fine-tuning Quantized Neural Networks with Zeroth-order Optimization</a> (Shang et al., 2025)<span class="idea-paper-note"><span class="en"> — QZO, which perturbs the continuous quantization scale instead of the discrete weights.</span><span class="zh"> — QZO，扰动连续的量化 scale，而不是离散的权重。</span></span></li>
+              <li><a href="https://arxiv.org/abs/2012.13255" target="_blank" rel="noopener noreferrer">Intrinsic Dimensionality Explains the Effectiveness of Language Model Fine-Tuning</a> (Aghajanyan et al., 2020)<span class="idea-paper-note"><span class="en"> — fine-tuning has a low intrinsic dimension, one possible reason a small population is enough.</span><span class="zh"> — 微调的内在维度很低，这可能是小种群就够用的原因之一。</span></span></li>
             </ul>
           </div>
           <footer class="idea-post-footer">
             <nav class="idea-post-nav" aria-label="More ideas">
-              <a class="idea-post-nav-link" href="../ternary-evolution-strategies/">
-                <span class="idea-post-nav-label"><span class="en">Previous idea</span><span class="zh">上一条</span></span>
-                <span class="idea-post-nav-title"><span class="en">Rethinking Evolution Strategies for Ternary Models</span><span class="zh">重新思考三值模型上的进化策略</span></span>
-              </a>
               <a class="idea-post-nav-link idea-post-nav-next" href="../low-precision-rl-dynamics/">
                 <span class="idea-post-nav-label"><span class="en">Next idea</span><span class="zh">下一条</span></span>
                 <span class="idea-post-nav-title"><span class="en">RL Training Dynamics on Low-Precision Models</span><span class="zh">低精度模型上的 RL 训练动力学</span></span>
