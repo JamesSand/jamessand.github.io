@@ -1,4 +1,5 @@
-// Language switch: every visit opens in English. ?lang=zh, or a choice made earlier in the same tab, selects Chinese.
+// Language switch: every page opens in English. The 中文 button switches only the page being viewed;
+// ?lang=zh opens a page in Chinese.
 (function () {
   const root = document.documentElement;
   const buttons = document.querySelectorAll("[data-set-lang]");
@@ -6,26 +7,11 @@
   const titleZh = document.body.dataset.titleZh || titleEn;
 
   try {
-    // Older versions kept the choice forever, which made later visits open in Chinese.
+    // Older versions remembered the choice (forever, then per tab), which made later pages open in Chinese.
     localStorage.removeItem("lang");
+    sessionStorage.removeItem("lang");
   } catch (error) {
     // Storage can be blocked; nothing to clean up then.
-  }
-
-  function readStored() {
-    try {
-      return sessionStorage.getItem("lang");
-    } catch (error) {
-      return null;
-    }
-  }
-
-  function store(lang) {
-    try {
-      sessionStorage.setItem("lang", lang);
-    } catch (error) {
-      // Private windows can block storage; the switch still works for this page view.
-    }
   }
 
   function setLang(lang) {
@@ -37,14 +23,11 @@
   }
 
   buttons.forEach((button) => {
-    button.addEventListener("click", () => {
-      setLang(button.dataset.setLang);
-      store(button.dataset.setLang);
-    });
+    button.addEventListener("click", () => setLang(button.dataset.setLang));
   });
 
   const requested = new URLSearchParams(window.location.search).get("lang");
-  setLang(requested === "zh" || requested === "en" ? requested : readStored() || "en");
+  setLang(requested === "zh" ? "zh" : "en");
 })();
 
 // Page outline: built from the section headings, highlights the section being read.
