@@ -235,8 +235,8 @@
             <h3>ISO: An RLVR-Native Optimization Stack</h3>
             <p class="project-meta"><span class="en">RLVR optimization</span><span class="zh">RLVR 优化</span> · arXiv 2026</p>
             <p class="project-summary">
-              <span class="en">Inherit the spectrum, optimize the frames: ISO keeps each weight matrix's singular spectrum fixed and updates only its input and output singular frames. On Qwen3-4B-Base, ISO-AdamW reaches AdamW's 400-update accuracy in 280 updates with 27% less wall-clock time.</span>
-              <span class="zh">继承谱，优化框架：ISO 固定每个权重矩阵的奇异值谱，只更新输入和输出奇异框架。在 Qwen3-4B-Base 上，ISO-AdamW 用 280 次更新达到 AdamW 400 次更新的准确率，墙钟时间减少 27%。</span>
+              <span class="en">Inherit the spectrum, optimize the frames: ISO keeps each weight matrix's singular spectrum fixed and updates only its input and output singular frames. On Qwen3-4B-Base, ISO-AdamW reaches AdamW's 400-update accuracy with 1.5× fewer updates and finishes 2.2 points higher at update 400.</span>
+              <span class="zh">继承谱，优化框架：ISO 固定每个权重矩阵的奇异值谱，只更新输入和输出奇异框架。在 Qwen3-4B-Base 上，ISO-AdamW 只用约三分之二的更新次数就达到 AdamW 400 次更新的准确率，到第 400 次更新时高 2.2 个点。</span>
             </p>
             <p class="project-authors">Hanqing Zhu, Wenyan Cong, <strong>Zhizhou Sha</strong>, Sagnik Mukherjee, Xinyuan Song, David González-Martínez, Xiaoxia Wu, Yuandong Tian, Shiwei Liu, David Z. Pan, Zhangyang "Atlas" Wang</p>
             <div class="project-links"><a href="https://arxiv.org/abs/2607.19331" target="_blank" rel="noopener noreferrer">Paper</a></div>
@@ -279,10 +279,10 @@
           <div class="project-media"><img src="images/projects/path-not-taken.png" alt="Singular-value and principal-angle comparison of RL and SFT" loading="lazy"></div>
           <div class="project-body">
             <h3>The Path Not Taken: RLVR Provably Learns Off the Principals</h3>
-            <p class="project-meta"><span class="en">RLVR geometry · arXiv 2025 · Preliminary version: Spotlight, NeurIPS 2025 Workshop on Efficient Reasoning</span><span class="zh">RLVR 几何 · arXiv 2025 · 早期版本：NeurIPS 2025 Efficient Reasoning Workshop Spotlight</span></p>
+            <p class="project-meta"><span class="en">RLVR geometry · arXiv 2025</span><span class="zh">RLVR 几何 · arXiv 2025</span></p>
             <p class="project-summary">
-              <span class="en">Identifies an isospectral pattern in RL post-training: RLVR preserves the singular spectrum, so weight updates are dominated by rotations in the U and V factors rather than changes in singular values, unlike the ~1.12× shrinkage seen with SFT.</span>
-              <span class="zh">发现 RL 后训练中的等谱现象：RLVR 保持奇异值谱不变，权重更新主要是 U、V 因子的旋转，而不是奇异值大小的变化；SFT 后奇异值则有约 1.12 倍的收缩。</span>
+              <span class="en">Identifies an isospectral pattern in RL post-training: RLVR preserves the singular spectrum, so the update lies almost entirely in the singular vectors rather than the singular values, unlike the ~1.12× shrinkage seen with SFT.</span>
+              <span class="zh">发现 RL 后训练中的等谱现象：RLVR 保持奇异值谱不变，所以权重更新几乎全部落在奇异向量上，而不是奇异值上；SFT 后奇异值则有约 1.12 倍的收缩。</span>
             </p>
             <p class="project-authors">Hanqing Zhu, Zhenyu Zhang, Hanxian Huang, DiJia Su, Zechun Liu, Jiawei Zhao, Igor Fedorov, Hamed Pirsiavash, <strong>Zhizhou Sha</strong>, Jinwon Lee, David Z. Pan, Zhangyang Wang, Yuandong Tian, Kai Sheng Tai</p>
             <div class="project-links"><a href="https://arxiv.org/abs/2511.08567" target="_blank" rel="noopener noreferrer">Paper</a></div>
@@ -326,8 +326,8 @@
               <h3>HSR-Enhanced Sparse Attention Acceleration</h3>
               <p class="project-meta"><span class="en">Efficient attention</span><span class="zh">高效注意力</span> · CPAL 2025</p>
               <p class="project-summary">
-                <span class="en">Leverages the sparsity of ReLU attention with a Half-Space Reporting data structure that locates active key-value pairs, reducing cross-attention complexity from O(mnd) to O(mn<sup>4/5</sup>d).</span>
-                <span class="zh">利用 ReLU 注意力的稀疏性，用半空间报告（HSR）数据结构定位活跃的键值对，把交叉注意力的复杂度从 O(mnd) 降到 O(mn<sup>4/5</sup>d)。</span>
+                <span class="en">Leverages the sparsity of ReLU attention with a Half-Space Reporting data structure that locates active key-value pairs, reducing attention time in generation decoding from O(mn) to O(mn<sup>4/5</sup>).</span>
+                <span class="zh">利用 ReLU 注意力的稀疏性，用半空间报告（HSR）数据结构定位活跃的键值对，把生成解码时注意力的计算时间从 O(mn) 降到 O(mn<sup>4/5</sup>)。</span>
               </p>
               <p class="project-authors"><span class="en">(Alphabetical Order)</span><span class="zh">（按字母序）</span> Bo Chen, Yingyu Liang, <strong>Zhizhou Sha</strong>, Zhenmei Shi, Zhao Song</p>
               <div class="project-links">
@@ -394,21 +394,7 @@
         </article>
 
         <details class="year-more">
-          <summary><span class="en">Show 2 more from 2024</span><span class="zh">展开 2024 年另外 2 项</span></summary>
-
-          <article class="project-card">
-            <div class="project-media"><img src="images/dolfin_figure.png" alt="Dolfin architecture" loading="lazy"></div>
-            <div class="project-body">
-              <h3>Dolfin: Diffusion Layout Transformers without Autoencoder</h3>
-              <p class="project-meta"><span class="en">Layout generation</span><span class="zh">版面生成</span> · ECCV 2024</p>
-              <p class="project-summary">
-                <span class="en">Enhances the layout generation capability of diffusion models by removing the autoencoder.</span>
-                <span class="zh">去掉自编码器，增强扩散模型的版面生成能力。</span>
-              </p>
-              <p class="project-authors">Yilin Wang, Zeyuan Chen, Liangjun Zhong, Zheng Ding, <strong>Zhizhou Sha</strong>, Zhuowen Tu</p>
-              <div class="project-links"><a href="https://arxiv.org/abs/2310.16305" target="_blank" rel="noopener noreferrer">Paper</a></div>
-            </div>
-          </article>
+          <summary><span class="en">Show 1 more from 2024</span><span class="zh">展开 2024 年另外 1 项</span></summary>
 
           <article class="project-card">
             <div class="project-media"><img src="images/omnicontrolnet.png" alt="OmniControlNet overview" loading="lazy"></div>
@@ -424,6 +410,21 @@
             </div>
           </article>
         </details>
+        <!-- 2023 -->
+        <h3 class="year-heading">2023</h3>
+        <article class="project-card">
+          <div class="project-media"><img src="images/dolfin_figure.png" alt="Dolfin architecture" loading="lazy"></div>
+          <div class="project-body">
+            <h3>Dolfin: Diffusion Layout Transformers without Autoencoder</h3>
+            <p class="project-meta"><span class="en">Layout generation</span><span class="zh">版面生成</span> · arXiv 2023</p>
+            <p class="project-summary">
+              <span class="en">Enhances the layout generation capability of diffusion models by removing the autoencoder.</span>
+              <span class="zh">去掉自编码器，增强扩散模型的版面生成能力。</span>
+            </p>
+            <p class="project-authors">Yilin Wang, Zeyuan Chen, Liangjun Zhong, Zheng Ding, <strong>Zhizhou Sha</strong>, Zhuowen Tu</p>
+            <div class="project-links"><a href="https://arxiv.org/abs/2310.16305" target="_blank" rel="noopener noreferrer">Paper</a></div>
+          </div>
+        </article>
       </section>
 
       <!-- Recent News -->
@@ -465,8 +466,8 @@
           <li class="news-item">
             <span class="news-date">2025/11</span>
             <div>
-              <span class="news-badge news-badge-honor">Spotlight</span>
-              <span class="news-body"><span class="en">The Path Not Taken is on arXiv. A preliminary version was accepted as a spotlight at the NeurIPS 2025 Workshop on Efficient Reasoning.</span><span class="zh">The Path Not Taken 已发布在 arXiv，早期版本被 NeurIPS 2025 Efficient Reasoning Workshop 接收为 Spotlight。</span></span>
+              <span class="news-badge news-badge-paper">Paper</span>
+              <span class="news-body"><span class="en">The Path Not Taken is on arXiv.</span><span class="zh">The Path Not Taken 已发布在 arXiv。</span></span>
               <span class="news-links"><a href="https://arxiv.org/abs/2511.08567" target="_blank" rel="noopener noreferrer">Paper</a></span>
             </div>
           </li>
@@ -589,7 +590,7 @@
             <div class="publication-main">
               <strong>The Path Not Taken: RLVR Provably Learns Off the Principals</strong>
               <div class="publication-meta">
-                <span class="publication-venue">arXiv · NeurIPS Workshop Spotlight</span>
+                <span class="publication-venue">arXiv</span>
                 <a class="tag" href="https://arxiv.org/abs/2511.08567" target="_blank" rel="noopener noreferrer">Paper</a>
               </div>
             </div>
@@ -655,17 +656,6 @@
           <li class="publication-item">
             <span class="publication-year">2024</span>
             <div class="publication-main">
-              <strong>Dolfin: Diffusion Layout Transformers without Autoencoder</strong>
-              <div class="publication-meta">
-                <span class="publication-venue">ECCV</span>
-                <span class="publication-rating">CORE A*</span><span class="publication-rating">CCF B</span>
-                <a class="tag" href="https://arxiv.org/abs/2310.16305" target="_blank" rel="noopener noreferrer">Paper</a>
-              </div>
-            </div>
-          </li>
-          <li class="publication-item">
-            <span class="publication-year">2024</span>
-            <div class="publication-main">
               <strong>Multi-Layer Transformers Gradient Can be Approximated in Almost Linear Time</strong>
               <div class="publication-meta">
                 <span class="publication-venue">OPT Workshop @ NeurIPS</span>
@@ -682,6 +672,16 @@
               <div class="publication-meta">
                 <span class="publication-venue">GCV Workshop @ CVPR</span>
                 <a class="tag" href="https://openaccess.thecvf.com/content/CVPR2024W/GCV/papers/Wang_OmniControlNet_Dual-stage_Integration_for_Conditional_Image_Generation_CVPRW_2024_paper.pdf" target="_blank" rel="noopener noreferrer">Paper</a>
+              </div>
+            </div>
+          </li>
+          <li class="publication-item">
+            <span class="publication-year">2023</span>
+            <div class="publication-main">
+              <strong>Dolfin: Diffusion Layout Transformers without Autoencoder</strong>
+              <div class="publication-meta">
+                <span class="publication-venue">arXiv</span>
+                <a class="tag" href="https://arxiv.org/abs/2310.16305" target="_blank" rel="noopener noreferrer">Paper</a>
               </div>
             </div>
           </li>
