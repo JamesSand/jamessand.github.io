@@ -1296,6 +1296,17 @@ h3 {
   line-height: 1.45;
 }
 
+.publication-authors {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.publication-authors strong {
+  color: var(--ink);
+}
+
 .publication-meta {
   display: flex;
   flex-wrap: wrap;
